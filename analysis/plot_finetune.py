@@ -1,4 +1,4 @@
-"""Draw docs/images/finetune_loss.png and checkpoint_error.png from the CSV files in results/."""
+"""Draw finetune_loss.png, checkpoint_error.png and holdout_error.png in docs/images from the CSV files in results/."""
 import csv
 from pathlib import Path
 
@@ -7,14 +7,14 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent.parent
-BLUE, INK, MUTED, GRID = '#257de0', '#191919', '#666666', '#e4e4e4'
+BLUE, ORANGE, INK, MUTED, GRID = '#257de0', '#d9641e', '#191919', '#666666', '#e4e4e4'
 plt.rcParams.update({'font.family': ['Malgun Gothic', 'Noto Sans KR', 'sans-serif'], 'axes.unicode_minus': False, 'font.size': 11,
                      'text.color': INK, 'axes.edgecolor': GRID, 'xtick.color': MUTED, 'ytick.color': MUTED})
 
 
 def rows(name):
     with open(ROOT / 'results' / name, encoding='utf-8') as f:
-        return [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
+        return [{k: v if k == 'demos' else float(v) for k, v in r.items()} for r in csv.DictReader(f)]
 
 
 def axes(title):
@@ -55,3 +55,20 @@ ax.set_ylim(0, .07)
 for r, label, dx, dy, ha in ((ck[0], '학습 전', 10, -3, 'left'), (ck[-1], '4,999스텝', 0, -20, 'right')):
     ax.annotate(f"{label} {r['joint_error_rad']:.3f}", (r['finetune_step'], r['joint_error_rad']), (dx, dy), textcoords='offset points', color=INK, ha=ha)
 save(fig, 'checkpoint_error.png')
+
+hold = rows('holdout_comparison.csv')
+fig, ax = axes('사람 시연과의 평균 관절 오차 (rad, 시연 40개로 학습)')
+for demos, name, color, dy in (('held_out', '처음 보는 시연 7개', ORANGE, 10), ('training', '학습한 시연 40개', BLUE, -20)):
+    r = [x for x in hold if x['demos'] == demos]
+    ax.plot([x['finetune_step'] for x in r], [x['joint_error_rad'] for x in r], color=color, linewidth=2, marker='o', markersize=8,
+            markeredgecolor='white', markeredgewidth=2, zorder=3, label=name)
+    ax.annotate(f"{name} {r[-1]['joint_error_rad']:.3f}", (r[-1]['finetune_step'], r[-1]['joint_error_rad']), (0, dy),
+                textcoords='offset points', color=INK, ha='right')
+    if demos == 'held_out':
+        still = r[0]['stay_still_error_rad']
+        ax.axhline(still, color=MUTED, linewidth=1.5, dashes=(6, 4), zorder=1)
+        ax.text(5000, still + .0012, f'처음 보는 시연에서 가만히 있을 때 {still + 1e-9:.3f}', color=MUTED, ha='right', va='bottom')
+        ax.annotate(f"학습 전 {r[0]['joint_error_rad']:.2f}", (0, r[0]['joint_error_rad']), (12, -3), textcoords='offset points', color=INK)
+ax.set_ylim(0, .07)
+ax.legend(frameon=False, loc='upper right', labelcolor=INK)
+save(fig, 'holdout_error.png')

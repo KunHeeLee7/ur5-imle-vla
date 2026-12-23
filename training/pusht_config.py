@@ -108,8 +108,30 @@ class MovingFrames:
         return self.dataset[self.indices[int(i)]]
 
 
-def install_idle_filter(dataset_dir):
+def frames_of(dataset_dir, demos):
+    """Dataset rows of the given demo numbers, e.g. [6, 33] for episode_0006 and episode_0033."""
+    dataset_dir = pathlib.Path(dataset_dir)
+    names = json.loads((dataset_dir / 'moving_frames.json').read_text())['episodes']
+    lengths = [json.loads(line)['length'] for line in (dataset_dir / 'meta' / 'episodes.jsonl').read_text().splitlines()]
+    wanted = {f'episode_{n:04d}' for n in demos}
+    if len(names) != len(lengths) or not wanted <= set(names):
+        raise ValueError(f'demos not in the dataset: {sorted(wanted - set(names))}')
+    rows, start = set(), 0
+    for name, length in zip(names, lengths):
+        if name in wanted:
+            rows.update(range(start, start + length))
+        start += length
+    return rows
+
+
+def install_idle_filter(dataset_dir, hold_out=()):
+    """hold_out: demo numbers that are never sampled for training."""
     info = json.loads((pathlib.Path(dataset_dir) / 'moving_frames.json').read_text())
+    if hold_out:
+        held = frames_of(dataset_dir, hold_out)
+        kept = [i for i in info['indices'] if i not in held]
+        print(f'HOLD OUT demos {sorted(hold_out)}: training on {len(kept)} of {len(info["indices"])} frames', flush=True)
+        info['indices'] = kept
     original = _data_loader.create_torch_dataset
 
     def create(*args, **kwargs):

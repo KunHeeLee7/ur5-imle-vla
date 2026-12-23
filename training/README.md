@@ -8,6 +8,7 @@
 | `pusht_config.py` | 학습 설정 (논문 DROID 설정을 기준으로 데이터·고정 범위·학습 길이만 바꿈) |
 | `train_pusht.py` | 데이터 점검과 학습 실행 |
 | `compare_checkpoints.py` | 저장된 모델의 예측을 시연과 비교 (도커 안에서 실행) |
+| `run_pusht.sh` | 학습된 모델을 로봇에서 실행 (랩실 PC) |
 | `docker/` | RTX 5090용 도커 이미지와 실행 스크립트 |
 
 ## 실행 순서 (랩실 PC, `imle-vla-droid` 환경)
@@ -56,6 +57,16 @@ docker logs -f pusht                            # 진행 확인, 멈추기: dock
 
 `DETACH=1`이면 끝난 뒤 컨테이너와 함께 로그도 지워진다. 로그를 남기려면 `DETACH` 없이 `nohup ... > train.log 2>&1 < /dev/null &`로 실행한다.
 
+### 처음 보는 시연으로 검증
+
+`--hold-out`에 적은 시연은 학습에서 빠진다. 비교 코드에 같은 번호를 주면 빠진 시연과 학습한 시연을 따로 잰다.
+
+```bash
+GPU=1 NAME=pusht_val ./docker/run.sh python code/pusht_train/train_pusht.py --openpi code/openpi --ckpt ckpt/57000 \
+    --data data --hold-out 28,29,35,49,55,58,59 pusht_imle --exp-name holdout7
+GPU=1 PREALLOCATE=false NAME=pusht_val_cmp ./docker/run.sh python code/pusht_train/compare_checkpoints.py checkpoints/pusht_imle/holdout7/4999 28,29,35,49,55,58,59
+```
+
 ## 참고
 
 - 4번에서 `LOOK AT THIS` 가 붙은 줄이 있으면 학습하지 말고 원인부터 찾는다.
@@ -66,14 +77,21 @@ docker logs -f pusht                            # 진행 확인, 멈추기: dock
 
 ## 학습된 모델을 로봇에서 실행
 
-모델 구조와 행동 정의가 논문 설정과 같아서, 기존 실행 코드에 체크포인트 경로와 문장만 바꿔 넣는다. 다른 옵션은 시연을 변환할 때와 같게 둔다.
+랩실 PC의 터미널에서 실행한다. `run_pusht.sh`가 카메라, 그리퍼, 옵션을 확인한 뒤 실행 코드를 부른다.
 
 ```bash
-python droid_ur5_confirm_each_step.py --checkpoint ~/pusht_train/checkpoints/pusht_imle/first/4999 \
-    --prompt "Push the T-shaped block to the target." --held-state-min 0   # + 평소 쓰던 옵션
+cd ~/pusht_train
+./run_pusht.sh preview new        # 로봇에 연결하지 않고 카메라와 모델만 확인
+./run_pusht.sh robot   new C01    # 추가학습 모델로 로봇 실행 (C01은 기록용 배치 번호)
+./run_pusht.sh robot   old C01    # 학습 전 공개 모델로 같은 조건에서 실행
 ```
 
-**`--held-state-min 0`을 꼭 붙인다.** 실행 코드는 물체를 잡았다고 판단하면 그리퍼 상태를 1.0으로 바꿔 넣는데, 시연에는 실측값(47개 모두 0.89)이 들어 있다. 이 옵션을 0으로 두면 바꾸지 않고 실측값을 그대로 넣는다.
+- **멈추기**: `Q`. 소프트웨어 정지이므로 비상정지 버튼에 항상 손이 닿게 한다. 모델은 작업이 끝났는지 판단하지 못하므로, T가 맞춰지면 사람이 `Q`로 멈춘다.
+- **그리퍼는 닫고 시작한다.** 시연을 모두 닫고 찍었고, 열린 채로 시작하면 4999 모델의 그리퍼 출력이 0.4까지 흔들린다. 열려 있으면 스크립트가 물어보고 닫는다.
+- **높이 제한은 60mm.** 닫힌 그리퍼는 TCP 약 53mm에서 책상에 닿는다. 실행 코드의 기본값 25mm를 쓰면 안 된다.
+- **`--held-state-min 0`**: 시연에는 그리퍼 실측값(47개 모두 0.89)이 들어 있으므로 1.0으로 바꾸지 않는다.
+- **카메라 위치**: USB를 다시 꽂으면 바뀐다. 스크립트가 시작할 때 사진을 띄우니 씬과 손목이 맞는지 본다. 바뀌었으면 `ls /dev/v4l/by-path`로 찾아 `SCENE=... WRIST=... ./run_pusht.sh ...`로 실행한다.
+- T는 배치 목록 C에서 팔이 닿는 30개 위치에 놓는다. C06 C07 C08 C14 C22 C23 C24 C30 C31 C40은 뺀다.
 
 ## 설정에서 정한 것
 
@@ -106,8 +124,8 @@ RTX 5090(32GB) 도커 안에서 본 학습까지 끝냈다 (2026-12-23).
 
 - 배치 16, 5,000스텝: 약 2시간 40분, 스텝당 약 1.85초, 모델이 쓰는 GPU 메모리 최대 17.4GB. 저장 한 번에 약 1분 20초, 8.8GB.
 - 저장된 모델 5개를 로봇 실행 코드와 같은 방식으로 불러와 시연 200장면과 비교했다. 평균 관절 오차는 학습 전 0.063, 1,000스텝 0.026, 4,999스텝 0.015 rad (가만히 있을 때 0.035).
+- 검증 학습(2026-12-24): 시연 7개(28 29 35 49 55 58 59)를 빼고 같은 설정으로 다시 학습했다. 처음 보는 7개에서 평균 관절 오차는 학습 전 0.058, 1,000스텝 0.031, 2,000스텝 0.029, 4,999스텝 0.028 rad (가만히 있을 때 0.037). 학습한 40개에서는 4,999스텝 0.014 rad. 2,000스텝부터는 거의 줄지 않는다.
 
 아직 확인하지 않은 것:
 
-- 학습에 쓰지 않은 시연에서의 오차. 위 값은 모두 학습에 쓴 시연으로 쟀다.
 - 추가학습이 Push-T 성공률을 올리는지. 학습 전 체크포인트의 성공률도 함께 재야 비교할 수 있다.

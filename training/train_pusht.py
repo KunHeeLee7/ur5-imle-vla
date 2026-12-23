@@ -48,6 +48,8 @@ def main():
     parser.add_argument('--ckpt', type=Path, required=True, help='released checkpoint folder (has params/ and assets/)')
     parser.add_argument('--data', type=Path, required=True, help='--out folder of npz_to_lerobot.py')
     parser.add_argument('--check', action='store_true', help='check the data and stop (no GPU needed)')
+    parser.add_argument('--hold-out', type=lambda s: [int(n) for n in s.split(',')], default=[],
+                        help='demo numbers to keep out of training, e.g. 8,35,51')
     args, rest = parser.parse_known_args()
 
     from npz_to_lerobot import REPO_ID
@@ -67,7 +69,7 @@ def main():
     import pusht_config
     import tyro
     configs = pusht_config.make_configs(args.ckpt)
-    pusht_config.install_idle_filter(dataset)
+    pusht_config.install_idle_filter(dataset, args.hold_out)
     if args.check:
         return check(configs['pusht_imle'])
     config = tyro.extras.overridable_config_cli({k: (k, v) for k, v in configs.items()}, args=rest)
