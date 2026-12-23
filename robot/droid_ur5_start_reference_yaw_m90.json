@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "recorded_at_utc": "2026-12-16T11:29:22.967620+00:00",
+  "captured_at_local": "2026-12-16T20:24:03.598580",
+  "units": "metres/radians",
+  "ur5_pose": [
+    0.10946840428593019,
+    -0.48723101150211195,
+    0.2580931615084776,
+    0.00020158056988499358,
+    -3.1400395789613937,
+    0.0004398639334946437
+  ],
+  "ur5_joints": [
+    1.5706664323806763,
+    -1.5707839171039026,
+    1.5707650184631348,
+    -1.570796314870016,
+    -1.5708807150470179,
+    -4.7985707418263246e-05
+  ],
+  "ur5_tcp_offset": [
+    0.0,
+    0.0,
+    0.174,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "franka_reference_q": [
+    -0.0006515803665822061,
+    -0.11336733104606157,
+    0.0005731931615446539,
+    -1.7777804277831026,
+    6.513393611767256e-05,
+    1.6644127437575007,
+    0.7999118420364209
+  ],
+  "frame_yaw_deg": -90.0,
+  "note": "Measured manually adjusted UR5 start, paired with a fixed offline-solved natural Panda posture. Not external robot/camera calibration.",
+  "franka_initialization": "Offline regularized IK; stored fixed values, no live initial IK. Position change mapped from previous yaw=-90 anchor; downward Panda tool orientation retained.",
+  "franka_ik_target_xyz_m": [
+    0.5242535752093703,
+    -1.9595714069835974e-05,
+    0.4990466591853367
+  ],
+  "franka_ik_position_error_mm": 1.4392556995215855e-05,
+  "franka_ik_rotation_error_deg": 2.299641183771e-05,
+  "franka_q_outside_training_q01_q99": [],
+  "previous_reference_backup": "droid_ur5_start_reference_yaw_m90.json.before_readjustment_20261216_202922.bak",
+  "telemetry_method": "passive read-only 30013 + 30012; no bytes sent",
+  "calibration_status": "Yaw convention still a test condition; not a measured camera calibration."
+}

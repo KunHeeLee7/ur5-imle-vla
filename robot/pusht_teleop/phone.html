@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Push-T 시연 조종</title>
+<style>
+  :root { --bg:#111418; --panel:#1b2026; --line:#2c333b; --text:#e8ecf0; --dim:#8b95a1;
+          --go:#2f9e5b; --bad:#c0463c; --warn:#d39b2a; --accent:#4b8ff0; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--text);
+              font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+              overscroll-behavior:none; touch-action:manipulation; }
+  main { max-width:520px; margin:0 auto; padding:10px 12px 24px; display:flex; flex-direction:column; gap:10px; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .tag { font-weight:700; font-size:12px; padding:3px 8px; border-radius:6px; background:var(--line); }
+  .tag.live { background:var(--bad); } .tag.rec { background:var(--bad); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.45; } }
+  .stats { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .zrow button { font-size:17px; padding:16px 8px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .zrow button.held, #gripRow button.held { background:var(--accent); }
+  .stat { background:var(--panel); border-radius:8px; padding:6px 8px; }
+  .stat b { display:block; font-size:17px; font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--dim); font-size:11px; }
+  #msg { background:var(--panel); border-radius:8px; padding:8px 10px; font-size:13px; color:var(--dim); min-height:36px; }
+  #pad { position:relative; width:min(100%, 46vh); margin:0 auto; aspect-ratio:1; background:var(--panel); border:2px solid var(--line);
+         border-radius:16px; touch-action:none; user-select:none; }
+  #pad.on { border-color:var(--accent); }
+  #pad.off { opacity:.45; }
+  #pad svg { position:absolute; inset:0; width:100%; height:100%; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  button { font:inherit; font-weight:700; color:#fff; border:0; border-radius:10px; padding:14px 8px; background:var(--line); }
+  button:disabled { opacity:.35; }
+  .go { background:var(--go); } .bad { background:var(--bad); } .warn { background:var(--warn); color:#111; }
+  #stop { background:#e02424; font-size:18px; padding:16px; position:sticky; bottom:8px; box-shadow:0 4px 16px #000a; }
+  label { white-space:nowrap; }
+  main { padding-bottom:12px; }
+  input { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; width:100%; }
+  label { color:var(--dim); font-size:12px; display:flex; align-items:center; gap:8px; }
+  input[type=range] { padding:0; border:0; }
+  #lay { background:var(--panel); border-radius:10px; padding:8px; display:none; }
+  #lay .head { display:flex; align-items:center; gap:8px; }
+  #lay .head button { flex:0 0 52px; padding:10px 0; font-size:18px; }
+  #lay .info { flex:1; text-align:center; }
+  #lay .info b { font-size:22px; } #lay .info span { display:block; color:var(--dim); font-size:13px; }
+  #lay .info .rot { color:#ff8a80; font-weight:700; font-size:14px; }
+  #lay .info .done { color:var(--go); }
+  #laySvg { width:100%; max-width:300px; display:block; margin:6px auto 0; }
+  #preview { width:100%; border-radius:10px; display:none; background:#000; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <strong>Push-T 시연 조종</strong>
+    <span><span id="mode" class="tag">…</span> <span id="rec" class="tag">대기</span></span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="elapsed">0.0</b><span>경과(초)</span></div>
+    <div class="stat"><b id="saved">0</b><span>저장 수</span></div>
+    <div class="stat"><b id="offset">0,0</b><span>XY 이동 mm</span></div>
+    <div class="stat"><b id="zmm">0</b><span id="zlabel">높이 mm</span></div>
+    <div class="stat"><b id="hz">0</b><span>제어 Hz</span></div>
+  </div>
+
+  <div id="msg">연결 중…</div>
+
+  <div id="pad" class="off">
+    <svg viewBox="-100 -100 200 200">
+      <circle r="92" fill="none" stroke="#2c333b" stroke-width="2"/>
+      <circle r="8" fill="none" stroke="#2c333b" stroke-width="2"/>
+      <line x1="-92" y1="0" x2="92" y2="0" stroke="#2c333b"/>
+      <line x1="0" y1="-92" x2="0" y2="92" stroke="#2c333b"/>
+      <text x="0" y="-80" fill="#8b95a1" font-size="9" text-anchor="middle">+Y(패드 위)</text>
+      <text x="80" y="3" fill="#8b95a1" font-size="9" text-anchor="middle">+X</text>
+      <circle id="knob" r="20" fill="#4b8ff0" opacity=".85"/>
+    </svg>
+  </div>
+
+  <div class="row zrow">
+    <button id="zup">▲ 올리기</button>
+    <button id="zdown">▼ 내리기</button>
+  </div>
+
+  <div class="row" id="gripRow">
+    <button id="gopen">✋ 그리퍼 열기</button>
+    <button id="gclose">✊ 그리퍼 닫기</button>
+  </div>
+  <div id="gripState" style="color:var(--dim);font-size:12px;text-align:center">그리퍼: -</div>
+
+  <label>속도 <input id="scale" type="range" min="20" max="100" value="40"><span id="scaleTxt">-</span></label>
+
+  <div id="lay">
+    <div class="head">
+      <button id="layPrev">◀</button>
+      <div class="info"><b id="layId">-</b> <span class="rot" id="layRot"></span>
+        <span id="layPos"></span><span id="layCount"></span></div>
+      <button id="layNext">▶</button>
+    </div>
+    <svg id="laySvg" viewBox="0 0 215 170"></svg>
+  </div>
+  <div class="row">
+    <input id="layout" placeholder="배치 번호 (예: C01)">
+  </div>
+  <input id="note" placeholder="메모 (선택)">
+
+  <button id="start" class="go">● 녹화 시작</button>
+  <div class="row">
+    <button id="success" class="go" disabled>성공 저장</button>
+    <button id="failure" class="warn" disabled>실패 저장</button>
+    <button id="discard" disabled>폐기</button>
+  </div>
+  <div class="row">
+    <button id="return">시작 자세로 복귀</button>
+    <button id="previewBtn">씬 카메라 보기</button>
+  </div>
+  <img id="preview" alt="scene camera">
+  <button id="stop">■ 정지 (소프트웨어 정지 · 비상정지 버튼 아님)</button>
+</main>
+<script>
+const key = new URLSearchParams(location.search).get('k') || '';
+const $ = id => document.getElementById(id);
+const pad = $('pad'), knob = $('knob');
+let stick = {x:0, y:0, active:false}, status = {}, pointerId = null, zDir = 0;
+
+function api(path, body) {
+  return fetch(path, {method:'POST', headers:{'Content-Type':'application/json','X-Key':key}, body:JSON.stringify(body)})
+    .then(r => r.json()).then(s => { render(s); return s; });
+}
+function scale() { return $('scale').value / 100; }
+let maxSpeed = 0, zSpeed = 0;
+function scaleLabel() {
+  if (!maxSpeed) return;
+  $('scaleTxt').textContent = `${Math.round(maxSpeed * scale() * 100)} cm/s · 높이 ${Math.round(zSpeed * scale() * 100)} cm/s`;
+}
+
+function setStick(e) {
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX - r.left) / r.width * 2 - 1, y = -((e.clientY - r.top) / r.height * 2 - 1);
+  const n = Math.hypot(x, y) / 0.92;
+  if (n > 1) { x /= n; y /= n; }
+  stick = {x: x / 0.92, y: y / 0.92, active:true};
+  knob.setAttribute('cx', x * 100); knob.setAttribute('cy', -y * 100);
+}
+function release() {
+  pointerId = null; stick = {x:0, y:0, active:false};
+  knob.setAttribute('cx', 0); knob.setAttribute('cy', 0); pad.classList.remove('on');
+  send();
+}
+pad.addEventListener('pointerdown', e => {
+  if (!status.recording || pointerId !== null) return;
+  pointerId = e.pointerId; pad.setPointerCapture(e.pointerId); pad.classList.add('on'); setStick(e); send();
+});
+pad.addEventListener('pointermove', e => { if (e.pointerId === pointerId) setStick(e); });
+['pointerup','pointercancel','lostpointercapture'].forEach(t => pad.addEventListener(t, e => { if (e.pointerId === pointerId) release(); }));
+function zRelease() {
+  zDir = 0; $('zup').classList.remove('held'); $('zdown').classList.remove('held'); send();
+}
+[['zup', 1], ['zdown', -1]].forEach(([id, dir]) => {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => {
+    if (!status.recording) return;
+    b.setPointerCapture(e.pointerId); zDir = dir; b.classList.add('held'); send();
+  });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t => b.addEventListener(t, zRelease));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); zRelease(); } });
+
+let inflight = false;
+function send() {
+  if (inflight) return;
+  inflight = true;
+  api('/cmd', {...stick, z: zDir, scale: scale()}).catch(() => setMsg('서버 연결 끊김')).finally(() => inflight = false);
+}
+setInterval(send, 33);  // ~30 Hz; the server zeroes the command if this stops for 0.25 s
+
+function setMsg(t) { $('msg').textContent = t; }
+function render(s) {
+  status = s;
+  $('mode').textContent = s.mode; $('mode').className = 'tag' + (s.mode === 'LIVE' ? ' live' : '');
+  $('rec').textContent = s.recording ? '녹화 ' + s.episode : (s.busy ? s.busy : '대기');
+  $('rec').className = 'tag' + (s.recording ? ' rec' : '');
+  $('elapsed').textContent = s.elapsed.toFixed(1);
+  $('saved').textContent = s.saved;
+  $('offset').textContent = s.offset_mm.join(',');
+  $('zmm').textContent = s.z_mm;
+  $('zlabel').textContent = s.z_mm <= s.z_min_mm + 1 ? '높이 mm (하한)' : '높이 mm';
+  ['zup','zdown'].forEach(id => $(id).disabled = !s.recording);
+  const g = s.grip;
+  $('gripRow').style.display = g ? '' : 'none';
+  $('gripState').style.display = g ? '' : 'none';
+  if (g) {
+    const objText = {0:'움직이는 중', 1:'열다가 접촉', 2:'물체 잡음', 3:'목표 도달'}[g.obj] ?? '-';
+    const tgt = g.target === 255 ? '닫힘' : g.target === 0 ? '열림' : '-';
+    $('gripState').textContent = `그리퍼: 명령 ${tgt} · 위치 ${g.pos ?? '-'}/255 · ${objText}` + (g.error ? ` · 오류 ${g.error}` : '');
+    ['gopen','gclose'].forEach(id => $(id).disabled = !!s.busy);
+    $('gclose').classList.toggle('held', g.target === 255);
+    $('gopen').classList.toggle('held', g.target === 0);
+  }
+  $('hz').textContent = s.loop_hz;
+  const cams = Object.entries(s.cameras || {}).filter(([,v]) => v !== 'ok').map(([k,v]) => `${k}: ${v}`);
+  if (!maxSpeed) {           // first status: slider floor follows the server's minimum scale
+    maxSpeed = s.max_speed; zSpeed = s.z_speed || 0;
+    $('scale').min = Math.round((s.min_scale || .2) * 100);
+    scaleLabel();
+  }
+  setMsg(s.message + (cams.length ? ' | 카메라 ' + cams.join(', ') : ''));
+  pad.classList.toggle('off', !s.recording);
+  $('start').disabled = s.recording || !!s.busy;
+  ['success','failure','discard'].forEach(id => $(id).disabled = !s.recording);
+  $('return').disabled = s.recording || !!s.busy;
+}
+function act(name, extra) {
+  return api('/action', {name, ...extra}).then(s => { if (s.error) setMsg('오류: ' + s.error); });
+}
+$('start').onclick = () => act('start', {layout: $('layout').value, note: $('note').value});
+$('success').onclick = () => act('success').then(() => loadLayouts(true));
+$('failure').onclick = () => act('failure').then(() => loadLayouts(false));
+$('discard').onclick = () => { if (confirm('이번 에피소드를 폐기할까요?')) act('discard'); };
+$('return').onclick = () => { if (confirm('팔을 5cm 들어 올린 뒤 시작 자세로 돌아갑니다. T와 주변을 확인했나요?')) act('return'); };
+$('stop').onclick = () => act('stop');
+$('gopen').onclick = () => act('grip_open');
+$('gclose').onclick = () => act('grip_close');
+$('scale').oninput = scaleLabel;
+
+// ---- layout card: the scene-camera view of the next placement (green = target, red = block)
+let layouts = [], done = new Set(), layIdx = 0;
+const TBAR = [[-10,0],[10,0],[10,5],[2.5,5],[2.5,20],[-2.5,20],[-2.5,5],[-10,5]];
+const TCY = (20*5*2.5 + 5*15*12.5) / 175, PX = 3.0, OX = 107.5, OY = 92;
+function tPts(dx, dy, rot) {
+  const a = rot * Math.PI / 180;
+  return TBAR.map(([x, y]) => { y -= TCY;
+    return `${(OX + (x*Math.cos(a) - y*Math.sin(a) + dx) * PX).toFixed(1)},${(OY - (x*Math.sin(a) + y*Math.cos(a) + dy) * PX).toFixed(1)}`; }).join(' ');
+}
+function rotText(r) { return r === 0 ? '회전 없음' : Math.abs(r) === 180 ? '180° 뒤집기' : `${r > 0 ? '반시계' : '시계'} ${Math.abs(r)}°`; }
+function showLayout() {
+  if (!layouts.length) return;
+  const L = layouts[layIdx];
+  $('layId').textContent = L.id; $('layRot').textContent = rotText(L.rot);
+  $('layPos').textContent = `${L.x > 0 ? '오른쪽 ' + L.x : L.x < 0 ? '왼쪽 ' + (-L.x) : '좌우 0'}cm · ${L.y > 0 ? '위 ' + L.y : L.y < 0 ? '아래 ' + (-L.y) : '위아래 0'}cm`;
+  $('layCount').innerHTML = (done.has(L.id) ? '<span class="done">이 배치는 성공 저장됨 · </span>' : '') + `완료 ${layouts.filter(l => done.has(l.id)).length}/${layouts.length}`;
+  let g = '';
+  for (let k = -3; k <= 3; k++) g += `<line x1="${OX + k*30}" y1="0" x2="${OX + k*30}" y2="170" stroke="#2c333b"/>`;
+  for (let k = -2; k <= 3; k++) g += `<line x1="0" y1="${OY - k*30}" x2="215" y2="${OY - k*30}" stroke="#2c333b"/>`;
+  g += `<text x="4" y="12" fill="#8b95a1" font-size="10">↑ 로봇 쪽 · 칸 10cm</text>`;
+  g += `<polygon points="${tPts(0, 0, 0)}" fill="#2fb84a" opacity=".9"/>`;
+  g += `<polygon points="${tPts(L.x, L.y, L.rot)}" fill="#e03131" opacity=".8" stroke="#ffb3ad" stroke-width="1"/>`;
+  g += `<line x1="${OX}" y1="${OY}" x2="${OX + L.x*PX}" y2="${OY - L.y*PX}" stroke="#fff" stroke-dasharray="3 2"/>`;
+  $('laySvg').innerHTML = g;
+  if (!status.recording) $('layout').value = L.id;
+}
+function nextOpen(from) {           // first layout without a success, starting at `from`
+  for (let k = 0; k < layouts.length; k++) { const i = (from + k) % layouts.length; if (!done.has(layouts[i].id)) return i; }
+  return from % layouts.length;
+}
+function loadLayouts(advance) {
+  return fetch(`/layouts?k=${encodeURIComponent(key)}`).then(r => r.json()).then(d => {
+    const first = !layouts.length;
+    layouts = d.layouts || []; done = new Set(d.done || []);
+    if (!layouts.length) return;
+    $('lay').style.display = 'block';
+    if (first) layIdx = nextOpen(0);
+    else if (advance) layIdx = nextOpen(layIdx + 1);
+    showLayout();
+  }).catch(() => {});
+}
+$('layPrev').onclick = () => { if (layouts.length && !status.recording) { layIdx = (layIdx + layouts.length - 1) % layouts.length; showLayout(); } };
+$('layNext').onclick = () => { if (layouts.length && !status.recording) { layIdx = (layIdx + 1) % layouts.length; showLayout(); } };
+loadLayouts(false);
+
+let previewTimer = null;
+$('previewBtn').onclick = () => {
+  const img = $('preview');
+  if (previewTimer) { clearInterval(previewTimer); previewTimer = null; img.style.display = 'none'; return; }
+  img.style.display = 'block';
+  const load = () => img.src = `/preview.jpg?cam=exterior&k=${encodeURIComponent(key)}&t=${Date.now()}`;
+  load(); previewTimer = setInterval(load, 500);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.npz
+*.ckpt
+*.log
+*.mp4
+checkpoints/
+data/
+*key*.txt
+.env

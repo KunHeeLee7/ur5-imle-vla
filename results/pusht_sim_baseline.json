@@ -1,0 +1,33 @@
+{
+  "scope": "Official 2D gym-pusht, aligned T blocks only, privileged simulation state, no robot I/O.",
+  "training_seed_start": 0,
+  "evaluation_seed_start": 1000,
+  "teacher_training_successes": 80,
+  "teacher_training_attempts": 80,
+  "training_frames": 999,
+  "sim_success_threshold": 0.95,
+  "teacher": {
+    "successes": 30,
+    "episodes": 30,
+    "mean_initial_coverage": 0.25568389578778833,
+    "mean_peak_coverage": 0.9562876096153329
+  },
+  "learned": {
+    "successes": 30,
+    "episodes": 30,
+    "mean_initial_coverage": 0.25568389578778833,
+    "mean_peak_coverage": 0.9560973193695402
+  },
+  "no_motion": {
+    "successes": 0,
+    "episodes": 30,
+    "mean_initial_coverage": 0.25568389578778833,
+    "mean_peak_coverage": 0.25568944605280103
+  },
+  "learned_random_pose_stress_test": {
+    "successes": 0,
+    "episodes": 30,
+    "mean_initial_coverage": 0.06112179506976036,
+    "mean_peak_coverage": 0.06978094112548586
+  }
+}

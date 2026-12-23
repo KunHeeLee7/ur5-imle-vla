@@ -1,0 +1,83 @@
+{
+ "libero_spatial": [
+  {
+   "task_id": 0,
+   "success": [
+    true
+   ],
+   "steps": 79
+  },
+  {
+   "task_id": 1,
+   "success": [
+    true
+   ],
+   "steps": 101
+  },
+  {
+   "task_id": 2,
+   "success": [
+    true
+   ],
+   "steps": 99
+  },
+  {
+   "task_id": 3,
+   "success": [
+    true
+   ],
+   "steps": 80
+  },
+  {
+   "task_id": 4,
+   "success": [
+    true
+   ],
+   "steps": 125
+  },
+  {
+   "task_id": 5,
+   "success": [
+    true
+   ],
+   "steps": 88
+  },
+  {
+   "task_id": 6,
+   "success": [
+    true
+   ],
+   "steps": 108
+  },
+  {
+   "task_id": 7,
+   "success": [
+    true
+   ],
+   "steps": 120
+  },
+  {
+   "task_id": 8,
+   "success": [
+    true
+   ],
+   "steps": 89
+  },
+  {
+   "task_id": 9,
+   "success": [
+    true
+   ],
+   "steps": 126
+  }
+ ],
+ "libero_goal_plate": [
+  {
+   "task_id": 5,
+   "success": [
+    true
+   ],
+   "steps": 120
+  }
+ ]
+}
