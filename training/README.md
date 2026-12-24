@@ -8,6 +8,7 @@
 | `pusht_config.py` | 학습 설정 (논문 DROID 설정을 기준으로 데이터·고정 범위·학습 길이만 바꿈) |
 | `train_pusht.py` | 데이터 점검과 학습 실행 |
 | `compare_checkpoints.py` | 저장된 모델의 예측을 시연과 비교 (도커 안에서 실행) |
+| `predict_scenes.py` | 고른 시연의 모든 장면에서 예측을 저장 (도커 안에서 실행) |
 | `run_pusht.sh` | 학습된 모델을 로봇에서 실행 (랩실 PC) |
 | `docker/` | RTX 5090용 도커 이미지와 실행 스크립트 |
 
@@ -65,6 +66,14 @@ docker logs -f pusht                            # 진행 확인, 멈추기: dock
 GPU=1 NAME=pusht_val ./docker/run.sh python code/pusht_train/train_pusht.py --openpi code/openpi --ckpt ckpt/57000 \
     --data data --hold-out 28,29,35,49,55,58,59 pusht_imle --exp-name holdout7
 GPU=1 PREALLOCATE=false NAME=pusht_val_cmp ./docker/run.sh python code/pusht_train/compare_checkpoints.py checkpoints/pusht_imle/holdout7/4999 28,29,35,49,55,58,59
+```
+
+순간별로 비교하고 영상으로 보려면, 두 모델의 예측을 저장한 뒤 [`analysis/scene_analysis.py`](../analysis/scene_analysis.py)에 넣는다.
+
+```bash
+GPU=1 PREALLOCATE=false NAME=pusht_scene ./docker/run.sh python code/pusht_train/predict_scenes.py checkpoints/pusht_imle/holdout7/4999 28,29,35,49,55,58,59 new.npz
+GPU=1 PREALLOCATE=false NAME=pusht_scene ./docker/run.sh python code/pusht_train/predict_scenes.py ckpt/57000 28,29,35,49,55,58,59 old.npz
+python analysis/scene_analysis.py --demos <원본 시연> --droid <변환된 시연> --new new.npz --old old.npz --csv scene_analysis.csv --video videos
 ```
 
 ## 참고
@@ -125,6 +134,7 @@ RTX 5090(32GB) 도커 안에서 본 학습까지 끝냈다 (2026-12-23).
 - 배치 16, 5,000스텝: 약 2시간 40분, 스텝당 약 1.85초, 모델이 쓰는 GPU 메모리 최대 17.4GB. 저장 한 번에 약 1분 20초, 8.8GB.
 - 저장된 모델 5개를 로봇 실행 코드와 같은 방식으로 불러와 시연 200장면과 비교했다. 평균 관절 오차는 학습 전 0.063, 1,000스텝 0.026, 4,999스텝 0.015 rad (가만히 있을 때 0.035).
 - 검증 학습(2026-12-24): 시연 7개(28 29 35 49 55 58 59)를 빼고 같은 설정으로 다시 학습했다. 처음 보는 7개에서 평균 관절 오차는 학습 전 0.058, 1,000스텝 0.031, 2,000스텝 0.029, 4,999스텝 0.028 rad (가만히 있을 때 0.037). 학습한 40개에서는 4,999스텝 0.014 rad. 2,000스텝부터는 거의 줄지 않는다.
+- 순간별 분석(같은 7개, 2,742장면): 사람과 45° 이내로 가려 한 비율은 다가가기 82%, 밀기 62%, 자리 옮기기 65% (학습 전 21%, 14%, 11%).
 
 아직 확인하지 않은 것:
 

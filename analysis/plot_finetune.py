@@ -1,4 +1,4 @@
-"""Draw finetune_loss.png, checkpoint_error.png and holdout_error.png in docs/images from the CSV files in results/."""
+"""Draw finetune_loss.png, checkpoint_error.png, holdout_error.png and scene_direction.png in docs/images from the CSV files in results/."""
 import csv
 from pathlib import Path
 
@@ -14,7 +14,7 @@ plt.rcParams.update({'font.family': ['Malgun Gothic', 'Noto Sans KR', 'sans-seri
 
 def rows(name):
     with open(ROOT / 'results' / name, encoding='utf-8') as f:
-        return [{k: v if k == 'demos' else float(v) for k, v in r.items()} for r in csv.DictReader(f)]
+        return [{k: v if k in ('demos', 'demo', 'layout', 'phase', 'model') else float(v) for k, v in r.items()} for r in csv.DictReader(f)]
 
 
 def axes(title):
@@ -72,3 +72,17 @@ for demos, name, color, dy in (('held_out', '처음 보는 시연 7개', ORANGE,
 ax.set_ylim(0, .07)
 ax.legend(frameon=False, loc='upper right', labelcolor=INK)
 save(fig, 'holdout_error.png')
+
+share = {(r['phase'], r['model']): 100 * r['direction_within_45deg'] for r in rows('scene_analysis.csv') if r['demo'] == 'all'}
+fig, ax = axes('사람과 비슷한 방향(45° 이내)으로 가려 한 비율 (%, 처음 보는 시연 7개)')
+phases = (('approach', 'T로 다가가기'), ('push', 'T를 밀기'), ('reposition', '미는 자리 옮기기'))
+for model, name, color, dx in (('released', '학습 전', '#a3a3a3', -.17), ('finetuned', '추가학습 후', BLUE, .17)):
+    values = [share[p, model] for p, _ in phases]
+    ax.bar([i + dx for i in range(3)], values, .32, color=color, label=name)
+    for i, v in enumerate(values):
+        ax.text(i + dx, v + 1.5, f'{v + 1e-6:.0f}%', ha='center', color=INK)
+ax.set_xticks(range(3), [name for _, name in phases], color=INK)
+ax.set_xlabel('')
+ax.set_ylim(0, 100)
+ax.legend(frameon=False, loc='upper right', labelcolor=INK)
+save(fig, 'scene_direction.png')
